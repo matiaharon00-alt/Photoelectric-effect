@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Photoelectric Effect</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{display:flex;flex-direction:row;height:100vh;overflow:hidden;
+  background:#0f0f1c;color:#c8dcff;font-family:'Segoe UI',Arial,sans-serif;font-size:13px}
+
+#canvas-area{flex:1;position:relative;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+#sim-canvas{display:block;width:100%;flex:1;min-height:0}
+
+#hud{position:absolute;bottom:10px;left:10px;background:rgba(12,14,24,0.88);
+  border:1px solid #323450;border-radius:4px;padding:6px 10px;
+  font-family:'Courier New',monospace;font-size:clamp(9px,1.0vw,11px);
+  line-height:1.85;color:#c8dcff;pointer-events:none;max-width:220px}
+.hl{color:#5a7090}.hv{color:#78b4ff}.hv2{color:#f0c040}.hv3{color:#60e080}.hv4{color:#e07070}
+
+#panel{width:300px;min-width:220px;background:#161922;border-left:2px solid #2e3348;
+  overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:0}
+.ptitle{font-size:10px;font-weight:700;letter-spacing:.08em;color:#4a6080;
+  text-transform:uppercase;margin-bottom:6px}
+.sep{height:1px;background:#1e2536;margin:8px 0}
+
+.plabel{font-size:10px;color:#6878a0;display:flex;justify-content:space-between;margin-bottom:2px}
+.plabel b{color:#a0c0e8}
+input[type=range]{width:100%;height:5px;accent-color:#5090e0;cursor:pointer;margin-bottom:6px}
+
+select{width:100%;background:#0d1020;border:1px solid #2a3460;border-radius:3px;
+  color:#c8dcff;padding:5px 7px;font-size:12px;margin-bottom:6px;cursor:pointer}
+select:focus{outline:none;border-color:#5090e0}
+
+.stat-box{background:#0d0f18;border:1px solid #1e2a3c;border-radius:4px;
+  padding:7px 9px;font-family:'Courier New',monospace;
+  font-size:clamp(9px,1.0vw,10.5px);line-height:2.0;color:#c8dcff;margin-top:4px}
+.stat-box .hi{color:#50d8d8}
+.stat-box .warn{color:#f08050}
+.stat-box .ok{color:#60e080}
+.stat-box .dim{color:#4a6080}
+
+#wl-color-bar{height:10px;border-radius:3px;margin-bottom:6px;border:1px solid #2a3460;transition:background .2s}
+
+#iv-canvas{display:block;width:100%;height:130px;background:#0a0c14;
+  border:1px solid #1e2a3c;border-radius:3px;margin-top:4px}
+
+.hint-small{font-size:9px;color:#3c5070;text-align:center;margin-bottom:4px}
+
+#logo-img{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:18%;height:auto;opacity:0.12;pointer-events:none;z-index:1;display:block}
+
+@media(max-width:680px){
+  body{flex-direction:column;height:auto;overflow:auto}
+  #panel{width:100%;border-left:none;border-top:2px solid #2e3348}
+  #canvas-area{height:60vw;min-height:300px}
+}
+</style>
+</head>
+<body>
+
+<div id="canvas-area">
+  <canvas id="sim-canvas"></canvas>
+  <img id="logo-img" src="../matimatix.png" alt="matimatix">
+  <div id="hud">
+    <span class="hl">λ </span><span class="hv" id="hud-wl">—</span><br>
+    <span class="hl">f </span><span class="hv2" id="hud-freq">—</span><br>
+    <span class="hl">E </span><span class="hv3" id="hud-e">—</span>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="ptitle">Light Source</div>
+
+  <div class="plabel"><span>Wavelength</span><b id="lbl-wl">400 nm</b></div>
+  <div id="wl-color-bar"></div>
+  <input type="range" id="sl-wl" min="150" max="700" step="1" value="400">
+
+  <div class="plabel"><span>Intensity</span><b id="lbl-int">50 %</b></div>
+  <input type="range" id="sl-int" min="5" max="100" step="1" value="50">
+
+  <div class="sep"></div>
+  <div class="ptitle">Cathode Metal</div>
+  <select id="sel-metal">
+    <option value="0">Cesium — φ = 2.10 eV</option>
+    <option value="1">Potassium — φ = 2.30 eV</option>
+    <option value="2">Sodium — φ = 2.36 eV</option>
+    <option value="3">Lithium — φ = 2.90 eV</option>
+    <option value="4">Aluminum — φ = 4.08 eV</option>
+    <option value="5">Zinc — φ = 4.31 eV</option>
+    <option value="6">Copper — φ = 4.65 eV</option>
+    <option value="7">Silver — φ = 4.74 eV</option>
+    <option value="8">Gold — φ = 5.10 eV</option>
+    <option value="9">Platinum — φ = 5.65 eV</option>
+  </select>
+
+  <div class="sep"></div>
+  <div class="ptitle">Collector Voltage</div>
+  <div class="plabel"><span>V_collector</span><b id="lbl-volt">0.0 V</b></div>
+  <input type="range" id="sl-volt" min="-5" max="5" step="0.1" value="0">
+  <div class="hint-small">← retarding | accelerating →</div>
+
+  <div class="sep"></div>
+  <div class="ptitle">I – V Characteristic</div>
+  <canvas id="iv-canvas"></canvas>
+
+  <div class="sep"></div>
+  <div class="ptitle">Measurements</div>
+  <div class="stat-box" id="stat-box">—</div>
+
+</div>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────────────────────
+const h  = 6.626e-34;
+const c  = 3.0e8;
+const eC = 1.602e-19;
+
+const METALS = [
+  {name:'Cesium',   sym:'Cs', phi:2.10, color:'#c0a040'},
+  {name:'Potassium',sym:'K',  phi:2.30, color:'#b090d0'},
+  {name:'Sodium',   sym:'Na', phi:2.36, color:'#d09030'},
+  {name:'Lithium',  sym:'Li', phi:2.90, color:'#c06070'},
+  {name:'Aluminum', sym:'Al', phi:4.08, color:'#8098b8'},
+  {name:'Zinc',     sym:'Zn', phi:4.31, color:'#70a880'},
+  {name:'Copper',   sym:'Cu', phi:4.65, color:'#c07840'},
+  {name:'Silver',   sym:'Ag', phi:4.74, color:'#a0b0c0'},
+  {name:'Gold',     sym:'Au', phi:5.10, color:'#d4a820'},
+  {name:'Platinum', sym:'Pt', phi:5.65, color:'#b0b8c8'},
+];
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let S = {
+  lambda: 400,
+  intensity: 50,
+  metalIdx: 0,
+  voltage: 0.0,
+};
+
+// ─── Physics ──────────────────────────────────────────────────────────────────
+function photonEnergyEV()    { return (h * c) / (S.lambda * 1e-9) / eC; }
+function frequency()         { return c / (S.lambda * 1e-9); }
+function workFunction()      { return METALS[S.metalIdx].phi; }
+function keMax()             { return photonEnergyEV() - workFunction(); }
+function stoppingVoltage()   { return Math.max(0, keMax()); }
+function thresholdLambda()   { return (h * c) / (workFunction() * eC) * 1e9; }
+function emitting()          { return keMax() > 0; }
+function current() {
+  if (!emitting()) return 0;
+  const vs = stoppingVoltage();
+  if (S.voltage < -vs) return 0;
+  if (S.voltage >= 0) return S.intensity / 100;
+  return (S.intensity / 100) * (S.voltage + vs) / vs;
+}
+
+// ─── Wavelength → RGB ─────────────────────────────────────────────────────────
+function wavelengthToRGB(nm) {
+  let r=0,g=0,b=0;
+  if      (nm < 150)  { r=100;g=0;b=160; }
+  else if (nm < 200)  { r=120;g=0;b=180; }
+  else if (nm < 280)  { r=130;g=0;b=200; }
+  else if (nm < 380)  { r=140;g=0;b=210; }
+  else if (nm < 400)  { r=160;g=0;b=220; }
+  else if (nm < 440)  { // violet-blue
+    r = 160*(440-nm)/(440-400);
+    g = 0;
+    b = 210 + 45*(nm-400)/(440-400);
+  }
+  else if (nm < 490)  { // blue-cyan
+    r = 0;
+    g = 255*(nm-440)/(490-440);
+    b = 255;
+  }
+  else if (nm < 510)  { // cyan-green
+    r = 0;
+    g = 255;
+    b = 255*(510-nm)/(510-490);
+  }
+  else if (nm < 580)  { // green-yellow
+    r = 255*(nm-510)/(580-510);
+    g = 255;
+    b = 0;
+  }
+  else if (nm < 645)  { // yellow-red
+    r = 255;
+    g = 255*(645-nm)/(645-580);
+    b = 0;
+  }
+  else if (nm <= 700)  { // red
+    r = 255;
+    g = 0;
+    b = 0;
+  }
+  else { r=200;g=0;b=0; }
+  r=Math.round(r); g=Math.round(g); b=Math.round(b);
+  return `rgb(${r},${g},${b})`;
+}
+function wavelengthToHex(nm) {
+  let r=0,g=0,b=0;
+  if      (nm < 380)  { r=140;g=0;b=210; }
+  else if (nm < 440)  { r=Math.round(160*(440-nm)/(440-380)); g=0; b=210; }
+  else if (nm < 490)  { r=0; g=Math.round(255*(nm-440)/(490-440)); b=255; }
+  else if (nm < 510)  { r=0; g=255; b=Math.round(255*(510-nm)/(510-490)); }
+  else if (nm < 580)  { r=Math.round(255*(nm-510)/(580-510)); g=255; b=0; }
+  else if (nm < 645)  { r=255; g=Math.round(255*(645-nm)/(645-580)); b=0; }
+  else                { r=200; g=0; b=0; }
+  const toH=v=>v.toString(16).padStart(2,'0');
+  return `#${toH(r)}${toH(g)}${toH(b)}`;
+}
+
+// ─── Particles ────────────────────────────────────────────────────────────────
+let photons   = [];
+let electrons = [];
+let dashOffset = 0;
+
+function spawnPhoton(cx, cy, cathodeX, beamY) {
+  // lamp is at lampX, beam aimed at cathodeX
+  const lx = cx;
+  const ly = beamY + (Math.random()-0.5)*28;
+  photons.push({
+    x: lx, y: ly,
+    tx: cathodeX, ty: ly,
+    speed: 3.5 + Math.random()*1.5,
+    age: 0,
+    alpha: 1,
+    dying: false,
+  });
+}
+
+function spawnElectron(cathodeX, cathodeTop, cathodeBot, anodeX) {
+  const y = cathodeTop + Math.random()*(cathodeBot - cathodeTop);
+  electrons.push({
+    x: cathodeX + 4,
+    y: y,
+    tx: anodeX,
+    vy: (Math.random()-0.5)*0.6,
+    speed: 1.8 + Math.random()*1.2,
+    alpha: 1,
+    stopped: false,
+  });
+}
+
+// ─── Canvas Setup ─────────────────────────────────────────────────────────────
+const canvas = document.getElementById('sim-canvas');
+const ctx    = canvas.getContext('2d');
+const ivCvs  = document.getElementById('iv-canvas');
+const ivCtx  = ivCvs.getContext('2d');
+
+function resize() {
+  canvas.width  = canvas.offsetWidth  * devicePixelRatio;
+  canvas.height = canvas.offsetHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  ivCvs.width  = ivCvs.offsetWidth  * devicePixelRatio;
+  ivCvs.height = ivCvs.offsetHeight * devicePixelRatio;
+  ivCtx.scale(devicePixelRatio, devicePixelRatio);
+}
+window.addEventListener('resize', () => { resize(); });
+resize();
+
+// ─── Drawing ──────────────────────────────────────────────────────────────────
+let frameCount = 0;
+let photonSpawnAcc = 0;
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+function drawFrame() {
+  const W = canvas.offsetWidth;
+  const H = canvas.offsetHeight;
+  ctx.clearRect(0,0,W,H);
+
+  // ── Background
+  ctx.fillStyle = '#0f0f1c';
+  ctx.fillRect(0,0,W,H);
+
+  // ── Header
+  const headerH = 46;
+  ctx.fillStyle = '#a0c4ff';
+  ctx.font = `600 ${Math.max(13,Math.min(19, W*0.028))}px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('Photoelectric Effect', W/2, 22);
+  ctx.fillStyle = '#3c5070';
+  ctx.font = `italic ${Math.max(9,Math.min(11,W*0.016))}px 'Segoe UI',Arial,sans-serif`;
+  ctx.fillText('E = hf    KE\u2098\u2090\u2093 = hf \u2212 \u03c6    V\u209b = KE\u2098\u2090\u2093 / e', W/2, 38);
+
+  // ── Layout geometry
+  const tubeAreaH = Math.floor((H - headerH) * 0.70);
+  const tubeTop   = headerH;
+  const tubeBot   = tubeTop + tubeAreaH;
+
+  // Tube bounds (leaves room for lamp on left and energy diagram on right)
+  const lampW    = Math.min(90, W * 0.13);
+  const diagW    = Math.min(120, W * 0.18);
+  const tubeL    = lampW + 12;
+  const tubeR    = W - diagW - 12;
+  const tubeW    = tubeR - tubeL;
+  const tubePad  = 16;
+  const tubeY1   = tubeTop + 20;
+  const tubeY2   = tubeBot - 50;
+  const tubeH    = tubeY2 - tubeY1;
+  const tubeCY   = (tubeY1 + tubeY2) / 2;
+
+  // Cathode & Anode rects
+  const plateW  = Math.max(8, Math.min(16, tubeW * 0.045));
+  const plateH  = tubeH * 0.55;
+  const catX    = tubeL + tubePad + plateW/2;
+  const anoX    = tubeR - tubePad - plateW/2;
+  const plateTop  = tubeCY - plateH/2;
+  const plateBot  = tubeCY + plateH/2;
+
+  // ── Vacuum tube outline
+  ctx.save();
+  roundRect(ctx, tubeL, tubeY1, tubeW, tubeH, 18);
+  ctx.fillStyle = '#0a0d1a';
+  ctx.fill();
+  ctx.strokeStyle = '#3a4a70';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // ── Lamp (left of tube)
+  const lampCX = lampW/2 + 2;
+  const lampCY = tubeCY;
+  const wlColor = wavelengthToRGB(S.lambda);
+
+  // Glow
+  const glowR = ctx.createRadialGradient(lampCX, lampCY, 2, lampCX, lampCY, 28);
+  glowR.addColorStop(0, wlColor.replace('rgb','rgba').replace(')',',0.45)'));
+  glowR.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.beginPath();
+  ctx.arc(lampCX, lampCY, 28, 0, Math.PI*2);
+  ctx.fillStyle = glowR;
+  ctx.fill();
+
+  // Lamp circle
+  ctx.beginPath();
+  ctx.arc(lampCX, lampCY, 14, 0, Math.PI*2);
+  ctx.fillStyle = '#1a1e30';
+  ctx.fill();
+  ctx.strokeStyle = wlColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Filament lines
+  ctx.strokeStyle = wlColor;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(lampCX-5, lampCY-3); ctx.lineTo(lampCX-1, lampCY+3); ctx.lineTo(lampCX+3, lampCY-3); ctx.lineTo(lampCX+7, lampCY+3);
+  ctx.stroke();
+
+  // Lamp label
+  ctx.fillStyle = '#5a6a90';
+  ctx.font = `9px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText(`${S.lambda}nm`, lampCX, lampCY + 24);
+
+  // ── Beam (trapezoid from lamp to cathode)
+  const beamX0 = lampCX + 14;
+  const beamX1 = catX - plateW/2 - 2;
+  const halfW0 = 10;
+  const halfW1 = plateH * 0.45;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(beamX0, lampCY - halfW0);
+  ctx.lineTo(beamX1, tubeCY - halfW1);
+  ctx.lineTo(beamX1, tubeCY + halfW1);
+  ctx.lineTo(beamX0, lampCY + halfW0);
+  ctx.closePath();
+  const beamGrad = ctx.createLinearGradient(beamX0, 0, beamX1, 0);
+  beamGrad.addColorStop(0, wlColor.replace('rgb','rgba').replace(')',',0.55)'));
+  beamGrad.addColorStop(1, wlColor.replace('rgb','rgba').replace(')',',0.12)'));
+  ctx.fillStyle = beamGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // ── Cathode plate
+  const metal = METALS[S.metalIdx];
+  ctx.fillStyle = metal.color;
+  ctx.fillRect(catX - plateW/2, plateTop, plateW, plateH);
+  ctx.strokeStyle = '#ffffff30';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(catX - plateW/2, plateTop, plateW, plateH);
+  // Labels
+  ctx.fillStyle = '#a0b8d8';
+  ctx.font = `bold 9px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('CATHODE', catX, plateTop - 7);
+  ctx.fillStyle = metal.color;
+  ctx.font = `bold 10px 'Segoe UI',Arial,sans-serif`;
+  ctx.fillText(metal.sym, catX, plateTop - 17);
+
+  // ── Anode plate
+  ctx.fillStyle = '#607088';
+  ctx.fillRect(anoX - plateW/2, plateTop, plateW, plateH);
+  ctx.strokeStyle = '#ffffff20';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(anoX - plateW/2, plateTop, plateW, plateH);
+  ctx.fillStyle = '#a0b8d8';
+  ctx.font = `bold 9px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('ANODE', anoX, plateTop - 7);
+
+  // Voltage label on anode
+  const vStr = (S.voltage >= 0 ? '+' : '') + S.voltage.toFixed(1) + 'V';
+  ctx.fillStyle = S.voltage > 0 ? '#60e080' : (S.voltage < 0 ? '#f08050' : '#7090b0');
+  ctx.font = `9px 'Courier New',monospace`;
+  ctx.fillText(vStr, anoX, plateTop - 17);
+
+  // ── Energy Level Diagram (right of tube)
+  const diagX = tubeR + 10;
+  const diagCY = tubeCY;
+  const diagXc = diagX + diagW/2;
+  const metalBlockH = 60;
+  const metalBlockW = diagW - 16;
+
+  // Vacuum level (dashed line)
+  const vacY = diagCY - metalBlockH/2 - 8;
+  ctx.setLineDash([4,3]);
+  ctx.strokeStyle = '#5070a0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(diagX + 4, vacY);
+  ctx.lineTo(diagX + diagW - 4, vacY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#4060a0';
+  ctx.font = `8px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.fillText('vacuum', diagX + 5, vacY - 3);
+
+  // Metal block (bound electrons)
+  const metalBlockY = vacY + 8;
+  ctx.fillStyle = '#2a3858';
+  ctx.fillRect(diagX + 8, metalBlockY, metalBlockW, metalBlockH);
+  ctx.strokeStyle = '#3a4870';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(diagX + 8, metalBlockY, metalBlockW, metalBlockH);
+  ctx.fillStyle = '#4a6090';
+  ctx.font = `8px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('bound e⁻', diagXc, metalBlockY + metalBlockH/2 + 3);
+
+  const arrowBaseY = metalBlockY + metalBlockH;
+
+  // phi arrow (orange, upward from metal top to vacuum)
+  const phiPx = 42; // pixels for work function
+  const arrowX1 = diagXc - 10;
+  drawArrow(ctx, arrowX1, arrowBaseY, arrowX1, vacY, '#f08028', 'φ', 'right');
+
+  // hf arrow (colored, height proportional to photon energy)
+  const eRatio = photonEnergyEV() / workFunction();
+  const hfPx = phiPx * eRatio;
+  const hfColor = wlColor;
+  const arrowX2 = diagXc + 2;
+  drawArrow(ctx, arrowX2, arrowBaseY, arrowX2, arrowBaseY - hfPx, hfColor, 'hf', 'left');
+
+  // KE arrow (green, only if emitting)
+  const ke = keMax();
+  if (ke > 0) {
+    const kePx = hfPx - phiPx;
+    drawArrow(ctx, arrowX2, vacY, arrowX2, vacY - Math.max(2, kePx), '#60e080', 'KE', 'left');
+  }
+
+  // Diagram label
+  ctx.fillStyle = '#4a6080';
+  ctx.font = `8px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('Energy', diagXc, tubeY1 + 10);
+
+  // ── Warning: below threshold
+  if (!emitting()) {
+    ctx.fillStyle = '#f08050';
+    ctx.font = `bold ${Math.max(9,Math.min(12,W*0.018))}px 'Segoe UI',Arial,sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠ Below threshold — no electrons emitted', W/2, tubeY2 - 8);
+  }
+
+  // ── Circuit (below tube)
+  const circY    = tubeY2 + 18;
+  const circBot  = H - 10;
+  const circH    = circBot - circY;
+  const circMidY = circY + circH / 2;
+
+  const wireLX = catX;
+  const wireRX = anoX;
+  const wireY  = tubeY2 + 6;
+
+  // Wire from cathode down and around
+  const circPad = 10;
+  const wireDown1 = wireY + circH * 0.35;
+  const wireDown2 = wireY + circH * 0.35;
+
+  // Left wire down
+  ctx.strokeStyle = '#2a3a60';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(wireLX, tubeY2);
+  ctx.lineTo(wireLX, wireDown1);
+  ctx.lineTo(wireLX + (wireRX - wireLX)*0.08, wireDown1);
+  ctx.stroke();
+
+  // Bottom wire (cathode side → ammeter → battery → anode side)
+  const ammCX = wireLX + (wireRX - wireLX) * 0.28;
+  const batCX = wireLX + (wireRX - wireLX) * 0.60;
+  const ammR  = 10;
+
+  // Wire segments
+  ctx.beginPath();
+  ctx.moveTo(wireLX + (wireRX-wireLX)*0.08, wireDown1);
+  ctx.lineTo(ammCX - ammR - 2, wireDown1);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(ammCX + ammR + 2, wireDown1);
+  ctx.lineTo(batCX - 22, wireDown1);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(batCX + 22, wireDown1);
+  ctx.lineTo(wireRX - (wireRX-wireLX)*0.08, wireDown1);
+  ctx.stroke();
+
+  // Right wire up
+  ctx.beginPath();
+  ctx.moveTo(wireRX - (wireRX-wireLX)*0.08, wireDown1);
+  ctx.lineTo(wireRX, wireDown1);
+  ctx.lineTo(wireRX, tubeY2);
+  ctx.stroke();
+
+  // ── Ammeter circle
+  ctx.beginPath();
+  ctx.arc(ammCX, wireDown1, ammR, 0, Math.PI*2);
+  ctx.fillStyle = '#0d1020';
+  ctx.fill();
+  ctx.strokeStyle = '#3a5080';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#78b4ff';
+  ctx.font = `bold 10px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('A', ammCX, wireDown1);
+  ctx.textBaseline = 'alphabetic';
+
+  // ── Battery symbol
+  const batY = wireDown1;
+  // Terminals
+  const batLines = [
+    {x:batCX-12, h:14, w:2},
+    {x:batCX-5,  h:8,  w:2},
+    {x:batCX+2,  h:14, w:2},
+    {x:batCX+9,  h:8,  w:2},
+  ];
+  batLines.forEach((bl,i) => {
+    ctx.strokeStyle = i%2===0 ? '#6080a8' : '#405070';
+    ctx.lineWidth = bl.w;
+    ctx.beginPath();
+    ctx.moveTo(bl.x + bl.w/2, batY - bl.h/2);
+    ctx.lineTo(bl.x + bl.w/2, batY + bl.h/2);
+    ctx.stroke();
+  });
+  // + / - labels
+  ctx.fillStyle = '#60e080';
+  ctx.font = `bold 9px 'Segoe UI',Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('+', batCX - 18, batY + 4);
+  ctx.fillStyle = '#f08050';
+  ctx.fillText('−', batCX + 18, batY + 4);
+
+  // Voltage label below battery
+  ctx.fillStyle = S.voltage > 0 ? '#60e080' : (S.voltage < 0 ? '#f08050' : '#7090b0');
+  ctx.font = `bold 9px 'Courier New',monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText((S.voltage >= 0 ? '+':'') + S.voltage.toFixed(1)+' V', batCX, batY + 18);
+
+  // ── Animated dashed current lines (when current > 0)
+  const I = current();
+  if (I > 0) {
+    dashOffset = (dashOffset + 0.7) % 20;
+
+    // Draw moving dashes on bottom wire (cathode→anode direction: left to right)
+    const dashY = wireDown1;
+    const dashX0 = wireLX;
+    const dashX1 = wireRX;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(80,220,80,${Math.min(1, I*0.9 + 0.2)})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 10]);
+    ctx.lineDashOffset = -dashOffset;
+
+    // Bottom segment left to right (conventional current direction)
+    ctx.beginPath();
+    ctx.moveTo(dashX0, dashY);
+    ctx.lineTo(dashX1, dashY);
+    ctx.stroke();
+
+    // Left wire (down from cathode)
+    ctx.beginPath();
+    ctx.moveTo(wireLX, wireDown1);
+    ctx.lineTo(wireLX, tubeY2);
+    ctx.stroke();
+
+    // Right wire (up to anode)
+    ctx.beginPath();
+    ctx.moveTo(wireRX, tubeY2);
+    ctx.lineTo(wireRX, wireDown1);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Current label
+    ctx.fillStyle = '#60e080';
+    ctx.font = `9px 'Courier New',monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`I = ${(I * 10).toFixed(2)} μA`, (wireLX + wireRX)/2, wireDown1 - 14);
+  }
+
+  // ── Photons
+  photonSpawnAcc += (S.intensity / 100) * 0.35;
+  while (photonSpawnAcc >= 1) {
+    photonSpawnAcc -= 1;
+    spawnPhoton(lampCX + 14, tubeCY, catX - plateW/2 - 2, tubeCY);
+  }
+
+  for (let i = photons.length - 1; i >= 0; i--) {
+    const p = photons[i];
+    if (p.dying) {
+      p.alpha -= 0.06;
+      if (p.alpha <= 0) { photons.splice(i,1); continue; }
+    } else {
+      const dx = p.tx - p.x;
+      if (Math.abs(dx) < p.speed) {
+        p.dying = true;
+        // spawn electron on impact
+        if (emitting() && Math.random() < 0.85) {
+          spawnElectron(catX, plateTop, plateBot, anoX - plateW/2);
+        }
+      } else {
+        p.x += p.speed;
+      }
+    }
+    // Draw photon
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3.5, 0, Math.PI*2);
+    ctx.fillStyle = wlColor.replace('rgb','rgba').replace(')', `,${p.alpha})`);
+    ctx.fill();
+    // glow
+    const pg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 8);
+    pg.addColorStop(0, wlColor.replace('rgb','rgba').replace(')',`,${p.alpha*0.4})`));
+    pg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 8, 0, Math.PI*2);
+    ctx.fillStyle = pg;
+    ctx.fill();
+  }
+
+  // ── Electrons
+  const vs = stoppingVoltage();
+  for (let i = electrons.length - 1; i >= 0; i--) {
+    const e = electrons[i];
+    if (!e.stopped) {
+      // Check retarding: if voltage < -vs, stop before reaching anode
+      const frac = (e.x - (catX + 2)) / (anoX - plateW/2 - catX - 2);
+      if (S.voltage < -vs) {
+        // stop fraction: where KE runs out
+        const stopFrac = (vs + S.voltage) / vs;
+        if (frac >= Math.max(0, stopFrac)) {
+          e.stopped = true;
+          e.alpha -= 0.04;
+          if (e.alpha <= 0) { electrons.splice(i,1); continue; }
+        } else {
+          e.x += e.speed;
+          e.y += e.vy;
+        }
+      } else {
+        e.x += e.speed;
+        e.y += e.vy;
+        if (e.x >= anoX - plateW/2) {
+          electrons.splice(i,1); continue;
+        }
+      }
+    } else {
+      e.alpha -= 0.035;
+      if (e.alpha <= 0) { electrons.splice(i,1); continue; }
+    }
+
+    if (e.y < tubeY1 + 10) e.y = tubeY1 + 10;
+    if (e.y > tubeY2 - 10) e.y = tubeY2 - 10;
+
+    // Draw electron
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, 3, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(80,200,220,${e.alpha})`;
+    ctx.fill();
+    ctx.fillStyle = `rgba(180,240,255,${e.alpha * 0.85})`;
+    ctx.font = `7px 'Segoe UI',Arial,sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('e⁻', e.x, e.y - 5);
+  }
+
+  // Limit particle count
+  if (photons.length   > 60) photons.splice(0, photons.length - 60);
+  if (electrons.length > 40) electrons.splice(0, electrons.length - 40);
+
+  // ── HUD
+  document.getElementById('hud-wl').textContent   = `${S.lambda} nm`;
+  document.getElementById('hud-freq').textContent  = `${(frequency()/1e14).toFixed(3)} × 10¹⁴ Hz`;
+  const eEV = photonEnergyEV();
+  document.getElementById('hud-e').textContent     = `${eEV.toFixed(3)} eV`;
+
+  // ── I-V Curve
+  drawIV();
+
+  // ── Stat box
+  updateStats();
+
+  frameCount++;
+  requestAnimationFrame(drawFrame);
+}
+
+function drawArrow(ctx, x1, y1, x2, y2, color, label, labelSide) {
+  ctx.strokeStyle = color;
+  ctx.fillStyle   = color;
+  ctx.lineWidth   = 2;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+
+  // Arrowhead
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const hs = 6;
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - hs*Math.cos(ang - 0.45), y2 - hs*Math.sin(ang - 0.45));
+  ctx.lineTo(x2 - hs*Math.cos(ang + 0.45), y2 - hs*Math.sin(ang + 0.45));
+  ctx.closePath();
+  ctx.fill();
+
+  // Label
+  ctx.font = `bold 9px 'Segoe UI',Arial,sans-serif`;
+  ctx.fillStyle = color;
+  const midY = (y1 + y2) / 2;
+  if (labelSide === 'right') {
+    ctx.textAlign = 'left';
+    ctx.fillText(label, x1 + 4, midY + 3);
+  } else {
+    ctx.textAlign = 'right';
+    ctx.fillText(label, x1 - 4, midY + 3);
+  }
+}
+
+// ─── I-V Curve ────────────────────────────────────────────────────────────────
+function drawIV() {
+  const W = ivCvs.offsetWidth;
+  const H = ivCvs.offsetHeight;
+  ivCtx.clearRect(0,0,W,H);
+  ivCtx.fillStyle = '#0a0c14';
+  ivCtx.fillRect(0,0,W,H);
+
+  const pad  = {l:34, r:10, t:18, b:22};
+  const pw   = W - pad.l - pad.r;
+  const ph   = H - pad.t - pad.b;
+
+  // Title
+  ivCtx.fillStyle = '#4a6080';
+  ivCtx.font = `9px 'Segoe UI',Arial,sans-serif`;
+  ivCtx.textAlign = 'center';
+  ivCtx.fillText('I–V curve', W/2, 11);
+
+  // Axis labels
+  ivCtx.fillStyle = '#3a5070';
+  ivCtx.font = `8px 'Segoe UI',Arial,sans-serif`;
+  ivCtx.textAlign = 'center';
+  ivCtx.fillText('Voltage (V)', pad.l + pw/2, H - 4);
+  ivCtx.save();
+  ivCtx.translate(10, pad.t + ph/2);
+  ivCtx.rotate(-Math.PI/2);
+  ivCtx.fillText('Current', 0, 0);
+  ivCtx.restore();
+
+  // Axes
+  ivCtx.strokeStyle = '#2a3850';
+  ivCtx.lineWidth = 1;
+  ivCtx.beginPath();
+  ivCtx.moveTo(pad.l, pad.t);
+  ivCtx.lineTo(pad.l, pad.t + ph);
+  ivCtx.lineTo(pad.l + pw, pad.t + ph);
+  ivCtx.stroke();
+
+  // Voltage range -5..+5
+  const vMin = -5, vMax = 5;
+  const iMax = 1.1;
+
+  function vToX(v) { return pad.l + (v - vMin)/(vMax - vMin) * pw; }
+  function iToY(i) { return pad.t + ph - (i / iMax) * ph; }
+
+  // Zero line
+  ivCtx.strokeStyle = '#1e2a40';
+  ivCtx.lineWidth = 1;
+  ivCtx.beginPath();
+  ivCtx.moveTo(vToX(0), pad.t);
+  ivCtx.lineTo(vToX(0), pad.t + ph);
+  ivCtx.stroke();
+
+  const vs = stoppingVoltage();
+  const iSat = S.intensity / 100;
+
+  if (!emitting()) {
+    // Flat zero
+    ivCtx.strokeStyle = '#4a6080';
+    ivCtx.lineWidth   = 1.5;
+    ivCtx.setLineDash([4,3]);
+    ivCtx.beginPath();
+    ivCtx.moveTo(pad.l, iToY(0));
+    ivCtx.lineTo(pad.l + pw, iToY(0));
+    ivCtx.stroke();
+    ivCtx.setLineDash([]);
+    ivCtx.fillStyle = '#f08050';
+    ivCtx.font = `8px 'Segoe UI',Arial,sans-serif`;
+    ivCtx.textAlign = 'center';
+    ivCtx.fillText('No emission', pad.l + pw/2, pad.t + ph/2);
+    return;
+  }
+
+  // Stopping voltage dashed line
+  ivCtx.strokeStyle = '#f08028';
+  ivCtx.lineWidth = 1;
+  ivCtx.setLineDash([3,3]);
+  ivCtx.beginPath();
+  ivCtx.moveTo(vToX(-vs), pad.t);
+  ivCtx.lineTo(vToX(-vs), pad.t + ph);
+  ivCtx.stroke();
+  ivCtx.setLineDash([]);
+  ivCtx.fillStyle = '#f08028';
+  ivCtx.font = `8px 'Segoe UI',Arial,sans-serif`;
+  ivCtx.textAlign = 'center';
+  ivCtx.fillText('-Vs', vToX(-vs), pad.t + 8);
+
+  // I-V curve
+  ivCtx.strokeStyle = '#5090e0';
+  ivCtx.lineWidth = 2;
+  ivCtx.beginPath();
+  let started = false;
+  const steps = 200;
+  for (let s = 0; s <= steps; s++) {
+    const v = vMin + (vMax - vMin) * s / steps;
+    let i = 0;
+    if (v < -vs)     i = 0;
+    else if (v >= 0) i = iSat;
+    else             i = iSat * (v + vs) / vs;
+
+    const x = vToX(v);
+    const y = iToY(i);
+    if (!started) { ivCtx.moveTo(x,y); started=true; }
+    else          ivCtx.lineTo(x,y);
+  }
+  ivCtx.stroke();
+
+  // Operating point
+  const opI = current();
+  const opX = vToX(S.voltage);
+  const opY = iToY(opI);
+  ivCtx.beginPath();
+  ivCtx.arc(opX, opY, 4, 0, Math.PI*2);
+  ivCtx.fillStyle = '#f0d040';
+  ivCtx.fill();
+  ivCtx.strokeStyle = '#fff8';
+  ivCtx.lineWidth = 1;
+  ivCtx.stroke();
+
+  // Tick marks on x axis
+  ivCtx.fillStyle = '#3a5070';
+  ivCtx.font = `7px 'Segoe UI',Arial,sans-serif`;
+  ivCtx.textAlign = 'center';
+  for (let v = -4; v <= 4; v += 2) {
+    const x = vToX(v);
+    ivCtx.fillText(v, x, pad.t + ph + 11);
+    ivCtx.strokeStyle = '#1e2a40';
+    ivCtx.lineWidth = 1;
+    ivCtx.beginPath();
+    ivCtx.moveTo(x, pad.t + ph);
+    ivCtx.lineTo(x, pad.t + ph + 3);
+    ivCtx.stroke();
+  }
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+function updateStats() {
+  const eEV = photonEnergyEV();
+  const phi  = workFunction();
+  const ke   = keMax();
+  const vs   = stoppingVoltage();
+  const I    = current();
+  const tl   = thresholdLambda();
+  const freq = frequency();
+
+  const eClass = eEV >= phi ? 'ok' : 'warn';
+  const keClass = ke > 0 ? 'ok' : 'warn';
+
+  const sb = document.getElementById('stat-box');
+  sb.innerHTML =
+    `<div><span class="dim">── Photon ──────────</span></div>` +
+    `<div><span class="hl">λ   </span><span class="hi">${S.lambda} nm</span></div>` +
+    `<div><span class="hl">f   </span><span class="hi">${(freq/1e14).toFixed(3)} ×10¹⁴ Hz</span></div>` +
+    `<div><span class="hl">E   </span><span class="${eClass}">${eEV.toFixed(3)} eV</span></div>` +
+    `<div style="margin-top:4px"><span class="dim">── Metal ───────────</span></div>` +
+    `<div><span class="hl">φ   </span><span class="hi">${phi.toFixed(2)} eV</span></div>` +
+    `<div><span class="hl">λ₀  </span><span class="hi">${tl.toFixed(0)} nm</span></div>` +
+    `<div style="margin-top:4px"><span class="dim">── Result ──────────</span></div>` +
+    `<div><span class="hl">KE  </span><span class="${keClass}">${ke.toFixed(3)} eV</span></div>` +
+    `<div><span class="hl">Vs  </span><span class="hi">${vs.toFixed(3)} V</span></div>` +
+    `<div><span class="hl">I   </span><span class="${I>0?'ok':'warn'}">${(I*10).toFixed(3)} μA</span></div>`;
+}
+
+// ─── Controls ─────────────────────────────────────────────────────────────────
+const slWL   = document.getElementById('sl-wl');
+const slInt  = document.getElementById('sl-int');
+const selMet = document.getElementById('sel-metal');
+const slVolt = document.getElementById('sl-volt');
+
+function syncLabels() {
+  document.getElementById('lbl-wl').textContent   = `${S.lambda} nm`;
+  document.getElementById('lbl-int').textContent  = `${S.intensity} %`;
+  document.getElementById('lbl-volt').textContent = `${(S.voltage>=0?'+':'') + S.voltage.toFixed(1)} V`;
+
+  const hexColor = wavelengthToHex(S.lambda);
+  document.getElementById('wl-color-bar').style.background = hexColor;
+  document.getElementById('wl-color-bar').style.boxShadow = `0 0 8px 2px ${hexColor}88`;
+}
+
+slWL.addEventListener('input',   () => { S.lambda    = +slWL.value;   syncLabels(); });
+slInt.addEventListener('input',  () => { S.intensity = +slInt.value;  syncLabels(); });
+selMet.addEventListener('change',() => { S.metalIdx  = +selMet.value; });
+slVolt.addEventListener('input', () => { S.voltage   = +slVolt.value; syncLabels(); });
+
+// ─── Keyboard Shortcuts ───────────────────────────────────────────────────────
+window.addEventListener('keydown', e => {
+  switch(e.key) {
+    case ' ':
+      e.preventDefault();
+      S.intensity = S.intensity === 80 ? 20 : 80;
+      slInt.value = S.intensity;
+      syncLabels();
+      break;
+    case 'r': case 'R':
+      photons = []; electrons = [];
+      S.voltage = 0;
+      slVolt.value = 0;
+      syncLabels();
+      break;
+    case 'ArrowLeft':
+      S.lambda = Math.max(150, S.lambda - 10);
+      slWL.value = S.lambda;
+      syncLabels();
+      break;
+    case 'ArrowRight':
+      S.lambda = Math.min(700, S.lambda + 10);
+      slWL.value = S.lambda;
+      syncLabels();
+      break;
+    default:
+      if (e.key >= '1' && e.key <= '9') {
+        const idx = +e.key - 1;
+        if (idx < METALS.length) {
+          S.metalIdx = idx;
+          selMet.value = idx;
+        }
+      }
+  }
+});
+
+// ─── Init & start ─────────────────────────────────────────────────────────────
+syncLabels();
+requestAnimationFrame(drawFrame);
+</script>
+</body>
+</html>
